@@ -1,0 +1,29 @@
+{
+	"name": "pathjs",
+	"version": "0.1.0",
+	"description": "Enumerates path parts, including files and URI's. JavaScript port of Cyphrme/Path.",
+	"type": "module",
+	"main": "path.js",
+	"exports": "./path.js",
+	"files": [
+		"path.js"
+	],
+	"scripts": {
+		"test": "node --test"
+	},
+	"engines": {
+		"node": ">=18"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/Cyphrme/PathJS.git"
+	},
+	"keywords": [
+		"path",
+		"uri",
+		"url",
+		"fragment",
+		"quag"
+	],
+	"license": "BSD-3-Clause"
+}
