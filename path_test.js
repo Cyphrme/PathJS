@@ -189,30 +189,10 @@ test("PathCut", async (t) => {
 	}
 })
 
-// README example (all URI parts).
-test("README full URI example", () => {
-	let p = Populated("https://cyphr.me:8081/bob/joe.txt?name=ferret#nose?name=bob")
-	assert.equal(p.origin, "https://cyphr.me:8081")
-	assert.equal(p.postOrigin, "/bob/joe.txt?name=ferret#nose?name=bob")
-	assert.equal(p.uriBase, "https://cyphr.me:8081/bob/joe.txt")
-	assert.equal(p.quag, "?name=ferret#nose?name=bob")
-	assert.equal(p.scheme, "https")
-	assert.equal(p.authority, "cyphr.me:8081")
-	assert.equal(p.host, "cyphr.me")
-	assert.equal(p.port, ":8081")
-	assert.equal(p.uriPath, "/bob/joe.txt")
-	assert.equal(p.query, "name=ferret")
-	assert.equal(p.fragment, "nose?name=bob")
-	assert.equal(p.anchor, "nose")
-	assert.equal(p.fragmentQuery, "name=bob") // No leading "?".
-	assert.equal(p.dir, "https://cyphr.me:8081/bob/")
-	// File parts are computed from the full path, including the quag.
-	assert.equal(p.file, "joe.txt?name=ferret#nose?name=bob")
-})
-
-// Golden vectors generated from the Go package (see testdata/go_golden.json).
+// Shared golden vectors with Go (see testdata/populated_golden.json5).
 test("Go golden vectors", async (t) => {
-	const golden = JSON.parse(fs.readFileSync(new URL("./testdata/go_golden.json", import.meta.url), "utf8"))
+	const raw = fs.readFileSync(new URL("./testdata/populated_golden.json5", import.meta.url), "utf8")
+	const golden = parseJSON5(raw)
 	for (const want of golden.cases) {
 		await t.test(JSON.stringify(want.full), () => {
 			let got = PathPartsJSON(Populated(want.full))
@@ -236,3 +216,57 @@ test("NewPathParts and JSONNames", () => {
 	}
 	assert.deepEqual(PathPartsJSON(p), { full: "" })
 })
+
+/**
+parseJSON5 parses the JSON5 subset used by testdata/populated_golden.json5:
+JSON plus line and block comments outside strings, and trailing commas.
+No npm dependency.
+@param   {string} s
+@returns {any}
+ */
+function parseJSON5(s) {
+	let out = ""
+	for (let i = 0; i < s.length; ) {
+		let c = s[i]
+		if (c === '"' || c === "'") {
+			let q = c
+			out += c
+			i++
+			while (i < s.length) {
+				out += s[i]
+				if (s[i] === "\\") {
+					i++
+					if (i < s.length) {
+						out += s[i]
+						i++
+					}
+					continue
+				}
+				if (s[i] === q) {
+					i++
+					break
+				}
+				i++
+			}
+			continue
+		}
+		if (c === "/" && s[i + 1] === "/") {
+			i += 2
+			while (i < s.length && s[i] !== "\n") {
+				i++
+			}
+			continue
+		}
+		if (c === "/" && s[i + 1] === "*") {
+			i += 2
+			while (i < s.length && !(s[i] === "*" && s[i + 1] === "/")) {
+				i++
+			}
+			i += 2
+			continue
+		}
+		out += c
+		i++
+	}
+	return JSON.parse(out.replace(/,\s*(?=[}\]])/g, ""))
+}
