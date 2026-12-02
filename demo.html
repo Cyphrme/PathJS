@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="UTF-8">
+	<title>PathJS Demo</title>
+	<script type="module">
+		import * as PathJS from './path.js'
+
+		function show() {
+			let p = PathJS.Populated(document.querySelector("#Input").value)
+			document.querySelector("#Output").textContent = JSON.stringify(PathJS.PathPartsJSON(p), null, 4)
+		}
+		document.addEventListener('DOMContentLoaded', () => {
+			document.querySelector("#Input").addEventListener('input', show)
+			show()
+		})
+	</script>
+</head>
+
+<body>
+	<h1>PathJS</h1>
+	<p>Enumerates path parts, including files and URI's.  See <a href="https://github.com/Cyphrme/PathJS">PathJS</a> and <a href="https://github.com/Cyphrme/Path">Path</a>.</p>
+	<input id="Input" size="80" value="https://cyphr.me:8081/bob/joe.txt?name=ferret#nose?name=bob">
+	<pre id="Output"></pre>
+</body>
+
+</html>

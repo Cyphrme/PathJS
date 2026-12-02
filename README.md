@@ -1,0 +1,271 @@
+# PathJS
+-------------------------------------
+
+PathJS is a library that enumerates path parts, including files and URI's.
+
+PathJS is the JavaScript port of the Go package
+[Cyphrme/Path](https://github.com/Cyphrme/Path).  It is a single, dependency
+free ES module (`path.js`) that works directly in the browser via `<script
+type="module">` (no bundler) and in Node.
+
+
+# Usage
+
+Browser (e.g. as a git submodule at `pathjs/`):
+
+```html
+<script type="module">
+	import * as PathJS from './pathjs/path.js'
+
+	let p = PathJS.Populated(window.location.href)
+	console.log(p.fragmentQuery)
+</script>
+```
+
+Node:
+
+```js
+import { Populated, PathCut, PathPartsJSON } from './path.js' // or 'pathjs'
+
+let p = Populated("https://cyphr.me:8081/bob/joe.txt?name=ferret#nose?name=bob")
+p.origin        // "https://cyphr.me:8081"
+p.uriPath       // "/bob/joe.txt"
+p.fragmentQuery // "name=bob"
+
+PathCut("..subdir/test_5~fv=wwjNHrIw.js") // ["..subdir/", "test_5~fv=wwjNHrIw.js"]
+
+// Go's JSON (snake_case, empty values omitted):
+JSON.stringify(PathPartsJSON(Populated("/a/e/app.min.js")), null, 4)
+```
+
+See [demo.html](demo.html) for a live demo.
+
+## API
+
+| JS                     | Go                                 | Description |
+| ---------------------- | ---------------------------------- | ----------- |
+| `Populated(fullPath)`  | `Populated(fullPath) *PathParts`   | Returns a new populated `PathParts`. |
+| `Populate(p)`          | `(*PathParts).Populate()`          | Populates `p` in place from `p.full`; returns `p`. |
+| `PathCut(path)`        | `PathCut(path) (dir, base string)` | Returns `[dir, file]`. |
+| `NewPathParts(full)`   | `&PathParts{Full: full}`           | Unpopulated `PathParts`, every field `""`. |
+| `PathPartsJSON(p)`     | `json.Marshal(p)`                  | Plain object with Go's JSON names, `omitempty`. |
+| `JSONNames`            | struct `json` tags                 | Map of JS field name to Go JSON name. |
+
+`PathParts` is a plain object.  Every field is a string, and is `""` when not
+applicable.
+
+| JS field (`PathParts`) | Go field        | Go JSON          |
+| ---------------------- | --------------- | ---------------- |
+| `full`                 | `Full`          | `full`           |
+| `dir`                  | `Dir`           | `dir`            |
+| `file`                 | `File`          | `file`           |
+| `fileBase`             | `FileBase`      | `file_base`      |
+| `ext`                  | `Ext`           | `ext`            |
+| `extBase`              | `ExtBase`       | `ext_base`       |
+| `origin`               | (TODO in Go)    | `origin`         |
+| `postOrigin`           | (TODO in Go)    | `post_origin`    |
+| `uriBase`              | (TODO in Go)    | `uri_base`       |
+| `scheme`               | `Scheme`        | `scheme`         |
+| `authority`            | `Authority`     | `authority`      |
+| `host`                 | `Host`          | `host`           |
+| `port`                 | `Port`          | `port`           |
+| `uriPath`              | `URIPath`       | `uri_path`       |
+| `query`                | `Query`         | `query`          |
+| `fragment`             | `Fragment`      | `fragment`       |
+| `anchor`               | `Anchor`        | `anchor`         |
+| `fragmentQuery`        | `FragmentQuery` | `fragment_query` |
+| `quag`                 | `Quag`          | `quag`           |
+
+Functions are PascalCase like Go and [URLFormJS](https://github.com/Cyphrme/URLFormJS);
+fields are camelCase.
+
+
+# URI's
+```
+                        Full path                          
+                            |                              
+/‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾\
+https://cyphr.me:8081/bob/joe.txt?name=ferret#nose?name=bob
+\___/   \___________/\__________/ \_________/ \___________/
+  |            |           |            |           |      
+scheme     authority    URI path       query      fragment  
+        \______/\___/                         \__/\_______/
+           |       |                            |      |   
+          host     port                      anchor  fquery 
+\___________________/\____________________________________/
+          |                            |                   
+        origin                      post origin            
+\_______________________________/\________________________/
+                 |                           |             
+              URI base                      quag            
+```
+
+Naming for URI Paths
+| Name                 | JS              | Example                     |
+| -------------------- | --------------- | --------------------------- |
+| Full path            | `full`          | https://cyphr.me:8081/bob/joe.txt?name=ferret#nose?name=bob |
+| Origin               | `origin`        | https://cyphr.me:8081                                       |
+| PostOrigin           | `postOrigin`    | /bob/joe.txt?name=ferret#nose?name=bob                      |
+| URIBase              | `uriBase`       | https://cyphr.me:8081/bob/joe.txt                           |
+| Quag                 | `quag`          | ?name=ferret#nose?name=bob                                  |
+| Scheme               | `scheme`        | https                       |
+| Authority            | `authority`     | cyphr.me:8081               |
+| Host                 | `host`          | cyphr.me                    |
+| Port                 | `port`          | :8081                       |
+| URIPath              | `uriPath`       | /bob/joe.txt                |
+| Query                | `query`         | name=ferret                 |
+| Fragment             | `fragment`      | nose?name=bob               |
+| Anchor               | `anchor`        | nose                        |
+| FragmentQuery        | `fragmentQuery` | name=bob                    |
+
+URI parts are populated only when the full path has a scheme.  Origin, post
+origin, and URI base are populated only when the URI has an authority
+(`scheme://...`).
+
+Additionally, the file path information will be populated.  Like Go, file path
+parts are computed from the full path, so for a URI with a quag the quag is
+part of the file and extension.
+| Name                 | JS        | Example                              |
+| -------------------- | --------- | ------------------------------------ |
+| Directory (dir)      | `dir`     | https://cyphr.me:8081/bob/           |
+| File (filename)      | `file`    | joe.txt?name=ferret#nose?name=bob    |
+| FileBase             | `fileBase`| joe                                  |
+| Extension (ext)      | `ext`     | .txt?name=ferret#nose?name=bob       |
+| Extension base       | `extBase` | .txt?name=ferret#nose?name=bob       |
+
+
+# File Path
+
+```
+        Full path          
+            |              
+/‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾\     
+/aaaaa/eeeee/app.min.js    
+\___________/\________/    
+       |         |         
+  directory     file       
+             \__/\___/    
+              |     |     
+           base    ext    
+                    \__/  
+                      |   
+                  ext_base
+```
+
+File path parts
+| Name                 | JS         | Example                              |
+| -------------------- | ---------- | ------------------------------------ |
+| Full path            | `full`     | /aaaaa/eeeee/app.min.js              |
+| Directory (dir)      | `dir`      | /aaaaa/eeeee/                        |
+| File (filename)      | `file`     | app.min.js                           |
+| FileBase             | `fileBase` | app                                  |
+| Extension (ext)      | `ext`      | .min.js                              |
+| Ext Base (ext_base)  | `extBase`  | .js                                  |
+
+If the starting slash is not included in input, it is not included in
+output.  This also applies to relative references.  
+
+
+# Query Parameters, Fragment Anchors, and Fragment Query Parameters
+PathJS supports normal URL **query** parameters.  It also supports **fragment
+query** parameters.  Unlike query parameters, fragments are not sent to the
+server from the browser, which makes fragments **ideal for sensitive
+information**.  We recommend applications use fragment query parameters over
+query parameters when possible.   
+
+    https://example.com:8042/over/there?name=ferret#nose?name=bob
+    \_____________________________________________/\____________/
+               |                                          |
+       Sent to the server                            Kept local
+
+For example, the browser requests only `https://example.com` when supplied the
+URL `https://example.com#test` and does not include `#test` in the request.
+Example.com is unaware of `#test`.
+
+Fragment query parameters are located after the first `#`, then after the next
+`?`.  It is ended by the end of the URL, by the next `?`, or other fragment
+scheme like the delimiter `:~:`.  
+
+If query parameter and fragment query parameter are set to the same key name,
+the fragment query parameter takes precedence.  
+
+Parts of the URL:
+
+    foo://example.com:8042/over/there?name=ferret#nose?name=bob
+    \_/   \______________/\_________/ \_________/ \___________/
+     |           |            |            |            |
+    scheme    authority      path         query      fragment
+
+
+Where `nose?name=bob` is the **fragment**, `nose` is the **fragment anchor**,
+and `name=bob` is the **fragment query**.  Like the Go code, `fragmentQuery`
+does not include the leading `?`, and is everything after the first `?` in the
+fragment.
+
+See [RFC 3986 for query
+parameters](https://www.rfc-editor.org/rfc/rfc3986#section-3.5) and [Wikipedia](https://en.wikipedia.org/wiki/URI_fragment).
+
+Fragment queries also have the advantage of not having size limits like normal
+queries, although this is browser dependent.  Fragment query parameters are
+"non-standard", but we hope it is useful enough to eventually standardize
+through an RFC or other means.  
+
+
+## Quag
+
+We found it useful to name a super set of query and fragment, dubbed `quag`.
+The quag includes `?` and `#`.
+
+    foo://example.com:8042/over/there?name=ferret#nose?name=bob
+    \_/   \______________/\_________/ \_________/ \___________/
+     |           |            |            |            |
+    scheme    authority      path         query       fragment
+                                     \_________________________/
+                                                  | 
+                                                 quag
+
+
+# Differences from Go
+PathJS follows Go's `path.go` code.  Where the Go README and code disagree, the
+code wins:
+- `fragmentQuery` excludes the leading `?` (Go README shows `?name=bob`).
+- File parts (`file`, `ext`, ...) include any query or fragment (Go README shows
+  `joe.txt`).
+
+JS specific:
+- `origin`, `postOrigin`, and `uriBase` are implemented (TODO in Go) as
+  `scheme + "://" + authority`, `uriPath + quag`, and `origin + uriPath`.
+- URI parsing is a port of the relevant parts of Go's `net/url.Parse`
+  (validation, percent decoding of path and fragment, lowercased scheme,
+  userinfo dropped from authority) instead of the browser's WHATWG `URL`, so
+  results match Go.  Where Go's `url.Parse` errors, URI parts are empty and only
+  file parts are populated.
+- Only `/` is a path separator (Go also uses `os.PathSeparator`, i.e. `\` on
+  Windows).
+- `Populate` resets all fields other than `full` (Go keeps prior values).
+
+
+# Testing
+```sh
+npm test   # or: node --test
+```
+
+`path_test.js` ports every case from Go's `path_test.go`.
+`testdata/go_golden.json` holds additional vectors generated by running the Go
+package's `Populated` on edge cases (percent encoding, userinfo, IPv6, opaque
+URIs, invalid input), compared field by field.
+
+
+# See also:
+- [Path (Go)](https://github.com/Cyphrme/Path)
+- [FileVer](https://github.com/Cyphrme/FileVer)
+- [URLFormJS](https://github.com/Cyphrme/URLFormJS)
+
+
+
+----------------------------------------------------------------------
+# Attribution, Trademark notice, and License
+PathJS is released under The 3-Clause BSD License. 
+
+"Cyphr.me" is a trademark of Cypherpunk, LLC. The Cyphr.me logo is all rights
+reserved Cypherpunk, LLC and may not be used without permission.
