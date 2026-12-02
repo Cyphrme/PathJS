@@ -90,8 +90,7 @@ test("Populated file", async (t) => {
 	}
 })
 
-// Go: ExamplePopulated_uri.  `origin`, `post_origin`, and `uri_base` are JS
-// additions (TODO in Go) and are not in Go's expected output.
+// Go: ExamplePopulated_uri, including origin, post_origin, and uri_base.
 test("Populated URI", async (t) => {
 	const cases = [
 		["", {
@@ -205,9 +204,9 @@ test("README full URI example", () => {
 	assert.equal(p.query, "name=ferret")
 	assert.equal(p.fragment, "nose?name=bob")
 	assert.equal(p.anchor, "nose")
-	assert.equal(p.fragmentQuery, "name=bob") // Go code omits "?"; README shows "?name=bob".
+	assert.equal(p.fragmentQuery, "name=bob") // No leading "?".
 	assert.equal(p.dir, "https://cyphr.me:8081/bob/")
-	// Like Go, file parts are computed from the full path, including the quag.
+	// File parts are computed from the full path, including the quag.
 	assert.equal(p.file, "joe.txt?name=ferret#nose?name=bob")
 })
 
@@ -217,9 +216,6 @@ test("Go golden vectors", async (t) => {
 	for (const want of golden.cases) {
 		await t.test(JSON.stringify(want.full), () => {
 			let got = PathPartsJSON(Populated(want.full))
-			delete got.origin
-			delete got.post_origin
-			delete got.uri_base
 			assert.equal(JSON.stringify(got), JSON.stringify(want))
 		})
 	}
