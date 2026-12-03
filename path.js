@@ -25,9 +25,9 @@ extBase:  Base extension, furthest to the right. E.g. `.js`.
 
 URI parts (only populated when `full` parses as a URI with a scheme).
 Example: `https://example.com:8081/bob/joe.txt?name=ferret#nose?name=bob`
-origin:        e.g. `https://example.com:8081`  (JS addition, TODO in Go)
-postOrigin:    e.g. `/bob/joe.txt?name=ferret#nose?name=bob` (JS addition, TODO in Go)
-uriBase:       e.g. `https://example.com:8081/bob/joe.txt` (JS addition, TODO in Go)
+origin:        e.g. `https://example.com:8081`
+postOrigin:    e.g. `/bob/joe.txt?name=ferret#nose?name=bob`
+uriBase:       e.g. `https://example.com:8081/bob/joe.txt`
 scheme:        e.g. `https`
 authority:     e.g. `example.com:8081`
 host:          e.g. `example.com`
@@ -64,8 +64,7 @@ quag:          e.g. `?name=ferret#nose?name=bob`
 /**
 JSONNames maps PathParts field names (JS, camelCase) to the JSON names used by
 the Go struct tags (snake_case).  Order matches Go's struct field order, with
-the JS only fields `origin`, `post_origin`, and `uri_base` placed where Go has
-them as TODO.
+the fields `origin`, `post_origin`, and `uri_base` in the same position as Go.
 @type {Object<string, string>}
  */
 const JSONNames = Object.freeze({
@@ -171,8 +170,8 @@ function Populate(p) {
 		p.quag += "#" + p.fragment
 	}
 
-	// Origin, PostOrigin, and URIBase are TODO in Go.  Only populated for URI's
-	// with an authority component (`scheme://...`).
+	// Origin, PostOrigin, and URIBase are only populated for URI's with an
+	// authority component (`scheme://...`).
 	if (u.hasAuthority) {
 		p.origin = p.scheme + "://" + p.authority
 		p.postOrigin = p.uriPath + p.quag
