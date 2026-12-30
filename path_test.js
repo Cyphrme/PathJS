@@ -207,8 +207,29 @@ test("README full URI example", () => {
 	assert.equal(p.anchor, "nose")
 	assert.equal(p.fragmentQuery, "name=bob") // Go code omits "?"; README shows "?name=bob".
 	assert.equal(p.dir, "https://cyphr.me:8081/bob/")
-	// Like Go, file parts are computed from the full path, including the quag.
-	assert.equal(p.file, "joe.txt?name=ferret#nose?name=bob")
+	assert.equal(p.file, "joe.txt")
+})
+
+test("URI file parts exclude query and fragment", () => {
+	const cases = [
+		// input, dir, file, fileBase, ext, extBase
+		["https://cyphr.me:8081/bob/joe.txt?name=ferret#nose?name=bob",
+			"https://cyphr.me:8081/bob/", "joe.txt", "joe", ".txt", ".txt"],
+		["https://example.com?a=1", "https://", "example.com", "example", ".com", ".com"],
+		["https://example.com/dir/#nose", "https://example.com/", "dir", "dir", "", ""],
+		["https://example.com/a/b.txt?next=https://x.test/y/z",
+			"https://example.com/a/", "b.txt", "b", ".txt", ".txt"],
+		["https://example.com/a%3Fb%23c.txt#", "https://example.com/", "a%3Fb%23c.txt", "a%3Fb%23c", ".txt", ".txt"],
+		// Plain paths and failed parses are unchanged.
+		["dir/file.txt?x#y", "dir/", "file.txt?x#y", "file", ".txt?x#y", ".txt?x#y"],
+		["https://example.com/a%zz?x", "https://example.com/", "a%zz?x", "a%zz?x", "", ""],
+	]
+	for (const [input, ...want] of cases) {
+		const p = Populated(input)
+		assert.deepEqual([p.dir, p.file, p.fileBase, p.ext, p.extBase], want, input)
+	}
+	assert.deepEqual(PathCut("https://example.com/a.txt?x"),
+		["https://example.com/", "a.txt?x"])
 })
 
 // Golden vectors generated from the Go package (see testdata/go_golden.json).

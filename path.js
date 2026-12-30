@@ -132,7 +132,17 @@ function Populate(p) {
 	}
 	p.full = full
 
-	;[p.dir, p.file] = PathCut(p.full)
+	let u = parseURL(p.full)
+	let filePath = p.full
+	// For a URI, file parts come from the raw path only, without the query
+	// or fragment.  Plain file paths (no scheme) are used as given.
+	if (u !== null && u.scheme !== "") {
+		let i = filePath.search(/[?#]/)
+		if (i >= 0) {
+			filePath = filePath.substring(0, i)
+		}
+	}
+	;[p.dir, p.file] = PathCut(filePath)
 
 	// Cut on the first "." but keep the "." in ext.
 	let [fileBase, ext, found] = cut(p.file, ".")
@@ -146,7 +156,6 @@ function Populate(p) {
 	}
 
 	// URI.  Will not populate unless scheme is present.
-	let u = parseURL(p.full)
 	if (u === null || u.scheme === "") {
 		return p
 	}

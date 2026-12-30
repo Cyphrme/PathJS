@@ -122,16 +122,15 @@ URI parts are populated only when the full path has a scheme.  Origin, post
 origin, and URI base are populated only when the URI has an authority
 (`scheme://...`).
 
-Additionally, the file path information will be populated.  Like Go, file path
-parts are computed from the full path, so for a URI with a quag the quag is
-part of the file and extension.
+Additionally, the file path information will be populated.  For a URI, file
+path parts are computed without the query or fragment.
 | Name                 | JS        | Example                              |
 | -------------------- | --------- | ------------------------------------ |
 | Directory (dir)      | `dir`     | https://cyphr.me:8081/bob/           |
-| File (filename)      | `file`    | joe.txt?name=ferret#nose?name=bob    |
+| File (filename)      | `file`    | joe.txt                              |
 | FileBase             | `fileBase`| joe                                  |
-| Extension (ext)      | `ext`     | .txt?name=ferret#nose?name=bob       |
-| Extension base       | `extBase` | .txt?name=ferret#nose?name=bob       |
+| Extension (ext)      | `ext`     | .txt                                 |
+| Extension base       | `extBase` | .txt                                 |
 
 
 # File Path
@@ -226,11 +225,7 @@ The quag includes `?` and `#`.
 
 
 # Differences from Go
-PathJS follows Go's `path.go` code.  Where the Go README and code disagree, the
-code wins:
-- `fragmentQuery` excludes the leading `?` (Go README shows `?name=bob`).
-- File parts (`file`, `ext`, ...) include any query or fragment (Go README shows
-  `joe.txt`).
+PathJS follows Go's `path.go` code.  For a URI, file parts exclude the query and fragment.
 
 JS specific:
 - `origin`, `postOrigin`, and `uriBase` are implemented (TODO in Go) as
