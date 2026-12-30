@@ -90,8 +90,7 @@ test("Populated file", async (t) => {
 	}
 })
 
-// Go: ExamplePopulated_uri.  `origin`, `post_origin`, and `uri_base` are JS
-// additions (TODO in Go) and are not in Go's expected output.
+// Go: ExamplePopulated_uri, including origin, post_origin, and uri_base.
 test("Populated URI", async (t) => {
 	const cases = [
 		["", {
@@ -190,60 +189,30 @@ test("PathCut", async (t) => {
 	}
 })
 
-// README example (all URI parts).
-test("README full URI example", () => {
-	let p = Populated("https://cyphr.me:8081/bob/joe.txt?name=ferret#nose?name=bob")
-	assert.equal(p.origin, "https://cyphr.me:8081")
-	assert.equal(p.postOrigin, "/bob/joe.txt?name=ferret#nose?name=bob")
-	assert.equal(p.uriBase, "https://cyphr.me:8081/bob/joe.txt")
-	assert.equal(p.quag, "?name=ferret#nose?name=bob")
-	assert.equal(p.scheme, "https")
-	assert.equal(p.authority, "cyphr.me:8081")
-	assert.equal(p.host, "cyphr.me")
-	assert.equal(p.port, ":8081")
-	assert.equal(p.uriPath, "/bob/joe.txt")
-	assert.equal(p.query, "name=ferret")
-	assert.equal(p.fragment, "nose?name=bob")
-	assert.equal(p.anchor, "nose")
-	assert.equal(p.fragmentQuery, "name=bob") // Go code omits "?"; README shows "?name=bob".
-	assert.equal(p.dir, "https://cyphr.me:8081/bob/")
-	assert.equal(p.file, "joe.txt")
-})
-
-test("URI file parts exclude query and fragment", () => {
-	const cases = [
-		// input, dir, file, fileBase, ext, extBase
-		["https://cyphr.me:8081/bob/joe.txt?name=ferret#nose?name=bob",
-			"https://cyphr.me:8081/bob/", "joe.txt", "joe", ".txt", ".txt"],
-		["https://example.com?a=1", "https://", "example.com", "example", ".com", ".com"],
-		["https://example.com/dir/#nose", "https://example.com/", "dir", "dir", "", ""],
-		["https://example.com/a/b.txt?next=https://x.test/y/z",
-			"https://example.com/a/", "b.txt", "b", ".txt", ".txt"],
-		["https://example.com/a%3Fb%23c.txt#", "https://example.com/", "a%3Fb%23c.txt", "a%3Fb%23c", ".txt", ".txt"],
-		// Plain paths and failed parses are unchanged.
-		["dir/file.txt?x#y", "dir/", "file.txt?x#y", "file", ".txt?x#y", ".txt?x#y"],
-		["https://example.com/a%zz?x", "https://example.com/", "a%zz?x", "a%zz?x", "", ""],
-	]
-	for (const [input, ...want] of cases) {
-		const p = Populated(input)
-		assert.deepEqual([p.dir, p.file, p.fileBase, p.ext, p.extBase], want, input)
-	}
-	assert.deepEqual(PathCut("https://example.com/a.txt?x"),
-		["https://example.com/", "a.txt?x"])
-})
-
-// Golden vectors generated from the Go package (see testdata/go_golden.json).
+// Shared golden vectors with Go (see testdata/populated_golden.json5).
 test("Go golden vectors", async (t) => {
-	const golden = JSON.parse(fs.readFileSync(new URL("./testdata/go_golden.json", import.meta.url), "utf8"))
-	for (const want of golden.cases) {
-		await t.test(JSON.stringify(want.full), () => {
-			let got = PathPartsJSON(Populated(want.full))
-			delete got.origin
-			delete got.post_origin
-			delete got.uri_base
-			assert.equal(JSON.stringify(got), JSON.stringify(want))
+	const raw = fs.readFileSync(new URL("./testdata/populated_golden.json5", import.meta.url), "utf8")
+	const cases = parseJSON5(raw)
+	assert.ok(Array.isArray(cases) && cases.length > 0)
+	const fromJSON = new Map(Object.entries(JSONNames).map(([js, json]) => [json, js]))
+	for (const data of cases) {
+		await t.test(JSON.stringify(data.full), () => {
+			const want = NewPathParts("")
+			for (const [key, value] of Object.entries(data)) {
+				assert.ok(fromJSON.has(key), `unknown golden field ${key}`)
+				want[fromJSON.get(key)] = value
+			}
+			assert.deepEqual(Populated(want.full), want)
 		})
 	}
+})
+
+test("Failed URI parse and PathCut keep query and fragment", () => {
+	const p = Populated("https://example.com/a%zz?x#y")
+	assert.equal(p.file, "a%zz?x#y")
+	assert.equal(p.scheme, "")
+	assert.deepEqual(PathCut("https://example.com/a.txt?x"),
+		["https://example.com/", "a.txt?x"])
 })
 
 test("Populate resets stale fields", () => {
@@ -261,3 +230,23 @@ test("NewPathParts and JSONNames", () => {
 	}
 	assert.deepEqual(PathPartsJSON(p), { full: "" })
 })
+
+/**
+parseJSON5 parses the JSON5 subset used by testdata/populated_golden.json5:
+JSON with line and block comments outside strings, and trailing commas.
+@param   {string} s
+@returns {any}
+ */
+function parseJSON5(s) {
+	const tokens = (s.match(/"(?:\\[\s\S]|[^"\\])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\/|[\s\S]/g) ?? [])
+		.filter(t => !t.startsWith("//") && !t.startsWith("/*"))
+	const out = tokens.filter((t, i) => {
+		if (t !== ",") return true
+		for (let j = i + 1; j < tokens.length; j++) {
+			if (/^\s+$/.test(tokens[j])) continue
+			return tokens[j] !== "}" && tokens[j] !== "]"
+		}
+		return true
+	})
+	return JSON.parse(out.join(""))
+}
