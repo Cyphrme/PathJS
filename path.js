@@ -63,8 +63,7 @@ quag:          e.g. `?name=ferret#nose?name=bob`
 
 /**
 JSONNames maps PathParts field names (JS, camelCase) to the JSON names used by
-the Go struct tags (snake_case).  Order matches Go's struct field order, with
-the fields `origin`, `post_origin`, and `uri_base` in the same position as Go.
+the Go struct tags (snake_case).  Order matches Go's struct field order.
 @type {Object<string, string>}
  */
 const JSONNames = Object.freeze({
