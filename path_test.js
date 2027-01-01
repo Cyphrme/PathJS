@@ -10,6 +10,7 @@ import {
 	Populated,
 	Populate,
 	PathCut,
+	Normalize,
 	NewPathParts,
 	PathPartsJSON,
 	JSONNames,
@@ -31,21 +32,25 @@ test("Populated file", async (t) => {
 			"full": ""
 		}],
 		["/", {
-			"full": "/"
+			"full": "/",
+			"dir": "/"
 		}],
 		["app", {
 			"full": "app",
+			"post_dir": "app",
 			"file": "app",
 			"file_base": "app"
 		}],
 		["/app", {
 			"full": "/app",
 			"dir": "/",
+			"post_dir": "app",
 			"file": "app",
 			"file_base": "app"
 		}],
 		["app.js", {
 			"full": "app.js",
+			"post_dir": "app.js",
 			"file": "app.js",
 			"file_base": "app",
 			"ext": ".js",
@@ -53,6 +58,7 @@ test("Populated file", async (t) => {
 		}],
 		["app.min.js", {
 			"full": "app.min.js",
+			"post_dir": "app.min.js",
 			"file": "app.min.js",
 			"file_base": "app",
 			"ext": ".min.js",
@@ -61,6 +67,7 @@ test("Populated file", async (t) => {
 		["e/app.min.js", {
 			"full": "e/app.min.js",
 			"dir": "e/",
+			"post_dir": "app.min.js",
 			"file": "app.min.js",
 			"file_base": "app",
 			"ext": ".min.js",
@@ -69,6 +76,7 @@ test("Populated file", async (t) => {
 		["/a/e/app.min.js", {
 			"full": "/a/e/app.min.js",
 			"dir": "/a/e/",
+			"post_dir": "app.min.js",
 			"file": "app.min.js",
 			"file_base": "app",
 			"ext": ".min.js",
@@ -77,6 +85,7 @@ test("Populated file", async (t) => {
 		["../a/e/app.min.js", {
 			"full": "../a/e/app.min.js",
 			"dir": "../a/e/",
+			"post_dir": "app.min.js",
 			"file": "app.min.js",
 			"file_base": "app",
 			"ext": ".min.js",
@@ -96,22 +105,24 @@ test("Populated URI", async (t) => {
 		["", {
 			"full": ""
 		}],
-		["https://cyphr.me/coze", {
-			"full": "https://cyphr.me/coze",
+		["https://cyphr.me/coz", {
+			"full": "https://cyphr.me/coz",
 			"dir": "https://cyphr.me/",
-			"file": "coze",
-			"file_base": "coze",
+			"post_dir": "coz",
+			"file": "coz",
+			"file_base": "coz",
 			"origin": "https://cyphr.me",
-			"post_origin": "/coze",
-			"uri_base": "https://cyphr.me/coze",
+			"post_origin": "/coz",
+			"uri_base": "https://cyphr.me/coz",
 			"scheme": "https",
 			"authority": "cyphr.me",
 			"host": "cyphr.me",
-			"uri_path": "/coze"
+			"uri_path": "/coz"
 		}],
 		["https://cyphr.me/assets/img/cyphrme_long.png", {
 			"full": "https://cyphr.me/assets/img/cyphrme_long.png",
 			"dir": "https://cyphr.me/assets/img/",
+			"post_dir": "cyphrme_long.png",
 			"file": "cyphrme_long.png",
 			"file_base": "cyphrme_long",
 			"ext": ".png",
@@ -126,9 +137,7 @@ test("Populated URI", async (t) => {
 		}],
 		["https://localhost:8081/", {
 			"full": "https://localhost:8081/",
-			"dir": "https://",
-			"file": "localhost:8081",
-			"file_base": "localhost:8081",
+			"dir": "https://localhost:8081/",
 			"origin": "https://localhost:8081",
 			"uri_base": "https://localhost:8081",
 			"scheme": "https",
@@ -138,9 +147,7 @@ test("Populated URI", async (t) => {
 		}],
 		["https://localhost:8081", {
 			"full": "https://localhost:8081",
-			"dir": "https://",
-			"file": "localhost:8081",
-			"file_base": "localhost:8081",
+			"dir": "https://localhost:8081",
 			"origin": "https://localhost:8081",
 			"uri_base": "https://localhost:8081",
 			"scheme": "https",
@@ -151,6 +158,7 @@ test("Populated URI", async (t) => {
 		["sftp://example.com/joe/bob/file.txt", {
 			"full": "sftp://example.com/joe/bob/file.txt",
 			"dir": "sftp://example.com/joe/bob/",
+			"post_dir": "file.txt",
 			"file": "file.txt",
 			"file_base": "file",
 			"ext": ".txt",
@@ -177,10 +185,13 @@ test("PathCut", async (t) => {
 		["app", "", "app"],
 		["..subdir/test_5~fv=wwjNHrIw.js", "..subdir/", "test_5~fv=wwjNHrIw.js"],
 		["sftp://example.com/joe/bob/file.txt", "sftp://example.com/joe/bob/", "file.txt"],
-		["https://cyphr.me/coze", "https://cyphr.me/", "coze"],
+		["https://cyphr.me/coz", "https://cyphr.me/", "coz"],
 		["https://cyphr.me/assets/img/cyphrme_long.png", "https://cyphr.me/assets/img/", "cyphrme_long.png"],
-		["https://localhost:8081/", "https://", "localhost:8081"],
-		["https://localhost:8081", "https://", "localhost:8081"],
+		["https://localhost:8081/", "https://localhost:8081/", ""],
+		["https://localhost:8081", "https://localhost:8081", ""],
+		["/", "/", ""],
+		["dir/", "dir/", ""],
+		["dir//", "dir//", ""],
 	]
 	for (const [in_, dir, file] of cases) {
 		await t.test(JSON.stringify(in_), () => {
@@ -202,7 +213,9 @@ test("Go golden vectors", async (t) => {
 				assert.ok(fromJSON.has(key), `unknown golden field ${key}`)
 				want[fromJSON.get(key)] = value
 			}
-			assert.deepEqual(Populated(want.full), want)
+			const got = Populated(want.full)
+			assert.deepEqual(got, want)
+			assert.equal(got.dir + got.postDir, Normalize(got.full))
 		})
 	}
 })
@@ -219,7 +232,28 @@ test("Populate resets stale fields", () => {
 	let p = Populated("https://example.com/a.min.js?x#y?z")
 	p.full = "b"
 	Populate(p)
-	assert.deepEqual(p, Object.assign(NewPathParts("b"), { file: "b", fileBase: "b" }))
+	assert.deepEqual(p, Object.assign(NewPathParts("b"), { postDir: "b", file: "b", fileBase: "b" }))
+})
+
+// Go: TestNormalize
+test("Normalize", () => {
+	const cases = [
+		["C:\\a\\b.txt", "C:/a/b.txt"],
+		["c:/a\\b.txt", "c:/a/b.txt"],
+		["\\\\server\\share\\file.txt", "//server/share/file.txt"],
+		["C:\\", "C:/"],
+		["", ""],
+		["a\\b.txt", "a\\b.txt"],
+		["\\dir\\file.txt", "\\dir\\file.txt"],
+		["C:a\\b.txt", "C:a\\b.txt"],
+		["\\\\server", "\\\\server"],
+		["/unix/a\\b.txt", "/unix/a\\b.txt"],
+		["https://example.com/a\\b?x=C:\\y", "https://example.com/a\\b?x=C:\\y"],
+		["file:///C:\\a\\b.txt", "file:///C:\\a\\b.txt"],
+	]
+	for (const [in_, want] of cases) {
+		assert.equal(Normalize(in_), want, JSON.stringify(in_))
+	}
 })
 
 test("NewPathParts and JSONNames", () => {
