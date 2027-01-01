@@ -105,19 +105,19 @@ test("Populated URI", async (t) => {
 		["", {
 			"full": ""
 		}],
-		["https://cyphr.me/coze", {
-			"full": "https://cyphr.me/coze",
+		["https://cyphr.me/coz", {
+			"full": "https://cyphr.me/coz",
 			"dir": "https://cyphr.me/",
-			"post_dir": "coze",
-			"file": "coze",
-			"file_base": "coze",
+			"post_dir": "coz",
+			"file": "coz",
+			"file_base": "coz",
 			"origin": "https://cyphr.me",
-			"post_origin": "/coze",
-			"uri_base": "https://cyphr.me/coze",
+			"post_origin": "/coz",
+			"uri_base": "https://cyphr.me/coz",
 			"scheme": "https",
 			"authority": "cyphr.me",
 			"host": "cyphr.me",
-			"uri_path": "/coze"
+			"uri_path": "/coz"
 		}],
 		["https://cyphr.me/assets/img/cyphrme_long.png", {
 			"full": "https://cyphr.me/assets/img/cyphrme_long.png",
@@ -185,7 +185,7 @@ test("PathCut", async (t) => {
 		["app", "", "app"],
 		["..subdir/test_5~fv=wwjNHrIw.js", "..subdir/", "test_5~fv=wwjNHrIw.js"],
 		["sftp://example.com/joe/bob/file.txt", "sftp://example.com/joe/bob/", "file.txt"],
-		["https://cyphr.me/coze", "https://cyphr.me/", "coze"],
+		["https://cyphr.me/coz", "https://cyphr.me/", "coz"],
 		["https://cyphr.me/assets/img/cyphrme_long.png", "https://cyphr.me/assets/img/", "cyphrme_long.png"],
 		["https://localhost:8081/", "https://localhost:8081/", ""],
 		["https://localhost:8081", "https://localhost:8081", ""],
