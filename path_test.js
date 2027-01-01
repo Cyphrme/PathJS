@@ -31,21 +31,25 @@ test("Populated file", async (t) => {
 			"full": ""
 		}],
 		["/", {
-			"full": "/"
+			"full": "/",
+			"dir": "/"
 		}],
 		["app", {
 			"full": "app",
+			"post_dir": "app",
 			"file": "app",
 			"file_base": "app"
 		}],
 		["/app", {
 			"full": "/app",
 			"dir": "/",
+			"post_dir": "app",
 			"file": "app",
 			"file_base": "app"
 		}],
 		["app.js", {
 			"full": "app.js",
+			"post_dir": "app.js",
 			"file": "app.js",
 			"file_base": "app",
 			"ext": ".js",
@@ -53,6 +57,7 @@ test("Populated file", async (t) => {
 		}],
 		["app.min.js", {
 			"full": "app.min.js",
+			"post_dir": "app.min.js",
 			"file": "app.min.js",
 			"file_base": "app",
 			"ext": ".min.js",
@@ -61,6 +66,7 @@ test("Populated file", async (t) => {
 		["e/app.min.js", {
 			"full": "e/app.min.js",
 			"dir": "e/",
+			"post_dir": "app.min.js",
 			"file": "app.min.js",
 			"file_base": "app",
 			"ext": ".min.js",
@@ -69,6 +75,7 @@ test("Populated file", async (t) => {
 		["/a/e/app.min.js", {
 			"full": "/a/e/app.min.js",
 			"dir": "/a/e/",
+			"post_dir": "app.min.js",
 			"file": "app.min.js",
 			"file_base": "app",
 			"ext": ".min.js",
@@ -77,6 +84,7 @@ test("Populated file", async (t) => {
 		["../a/e/app.min.js", {
 			"full": "../a/e/app.min.js",
 			"dir": "../a/e/",
+			"post_dir": "app.min.js",
 			"file": "app.min.js",
 			"file_base": "app",
 			"ext": ".min.js",
@@ -99,6 +107,7 @@ test("Populated URI", async (t) => {
 		["https://cyphr.me/coze", {
 			"full": "https://cyphr.me/coze",
 			"dir": "https://cyphr.me/",
+			"post_dir": "coze",
 			"file": "coze",
 			"file_base": "coze",
 			"origin": "https://cyphr.me",
@@ -112,6 +121,7 @@ test("Populated URI", async (t) => {
 		["https://cyphr.me/assets/img/cyphrme_long.png", {
 			"full": "https://cyphr.me/assets/img/cyphrme_long.png",
 			"dir": "https://cyphr.me/assets/img/",
+			"post_dir": "cyphrme_long.png",
 			"file": "cyphrme_long.png",
 			"file_base": "cyphrme_long",
 			"ext": ".png",
@@ -126,9 +136,7 @@ test("Populated URI", async (t) => {
 		}],
 		["https://localhost:8081/", {
 			"full": "https://localhost:8081/",
-			"dir": "https://",
-			"file": "localhost:8081",
-			"file_base": "localhost:8081",
+			"dir": "https://localhost:8081/",
 			"origin": "https://localhost:8081",
 			"uri_base": "https://localhost:8081",
 			"scheme": "https",
@@ -138,9 +146,7 @@ test("Populated URI", async (t) => {
 		}],
 		["https://localhost:8081", {
 			"full": "https://localhost:8081",
-			"dir": "https://",
-			"file": "localhost:8081",
-			"file_base": "localhost:8081",
+			"dir": "https://localhost:8081",
 			"origin": "https://localhost:8081",
 			"uri_base": "https://localhost:8081",
 			"scheme": "https",
@@ -151,6 +157,7 @@ test("Populated URI", async (t) => {
 		["sftp://example.com/joe/bob/file.txt", {
 			"full": "sftp://example.com/joe/bob/file.txt",
 			"dir": "sftp://example.com/joe/bob/",
+			"post_dir": "file.txt",
 			"file": "file.txt",
 			"file_base": "file",
 			"ext": ".txt",
@@ -179,8 +186,11 @@ test("PathCut", async (t) => {
 		["sftp://example.com/joe/bob/file.txt", "sftp://example.com/joe/bob/", "file.txt"],
 		["https://cyphr.me/coze", "https://cyphr.me/", "coze"],
 		["https://cyphr.me/assets/img/cyphrme_long.png", "https://cyphr.me/assets/img/", "cyphrme_long.png"],
-		["https://localhost:8081/", "https://", "localhost:8081"],
-		["https://localhost:8081", "https://", "localhost:8081"],
+		["https://localhost:8081/", "https://localhost:8081/", ""],
+		["https://localhost:8081", "https://localhost:8081", ""],
+		["/", "/", ""],
+		["dir/", "dir/", ""],
+		["dir//", "dir//", ""],
 	]
 	for (const [in_, dir, file] of cases) {
 		await t.test(JSON.stringify(in_), () => {
@@ -202,7 +212,9 @@ test("Go golden vectors", async (t) => {
 				assert.ok(fromJSON.has(key), `unknown golden field ${key}`)
 				want[fromJSON.get(key)] = value
 			}
-			assert.deepEqual(Populated(want.full), want)
+			const got = Populated(want.full)
+			assert.deepEqual(got, want)
+			assert.equal(got.dir + got.postDir, got.full)
 		})
 	}
 })
@@ -219,7 +231,7 @@ test("Populate resets stale fields", () => {
 	let p = Populated("https://example.com/a.min.js?x#y?z")
 	p.full = "b"
 	Populate(p)
-	assert.deepEqual(p, Object.assign(NewPathParts("b"), { file: "b", fileBase: "b" }))
+	assert.deepEqual(p, Object.assign(NewPathParts("b"), { postDir: "b", file: "b", fileBase: "b" }))
 })
 
 test("NewPathParts and JSONNames", () => {
