@@ -6,6 +6,7 @@ export {
 	Populated,
 	Populate,
 	PathCut,
+	Normalize,
 	NewPathParts,
 	PathPartsJSON,
 	JSONNames,
@@ -133,8 +134,9 @@ function Populate(p) {
 	}
 	p.full = full
 
-	let u = parseURL(p.full)
-	let filePath = p.full
+	let normalized = Normalize(full)
+	let u = parseURL(normalized)
+	let filePath = normalized
 	// For a URI, file parts come from the raw path only, without the query
 	// or fragment.  Plain file paths (no scheme) are used as given.
 	if (u !== null && u.scheme !== "") {
@@ -144,9 +146,9 @@ function Populate(p) {
 		}
 	}
 	;[p.dir, p.file] = cutPath(filePath, u !== null && u.scheme !== "")
-	// Keep the exact remainder so that dir + postDir reconstructs the input,
-	// including empty query or fragment delimiters.
-	p.postDir = p.full.substring(p.dir.length)
+	// Keep the exact remainder so that dir + postDir reconstructs the normalized
+	// input, including empty query or fragment delimiters.
+	p.postDir = normalized.substring(p.dir.length)
 
 	// Cut on the first "." but keep the "." in ext.
 	let [fileBase, ext, found] = cut(p.file, ".")
@@ -192,6 +194,32 @@ function Populate(p) {
 		p.uriBase = p.origin + p.uriPath
 	}
 	return p
+}
+
+/**
+Normalize converts a Windows drive path (`C:\...` or `C:/...`) or UNC path
+(`\\server\share\...`) to forward slashes.  URIs and Unix paths, including
+relative names containing a backslash, are returned unchanged.
+Go: `Normalize(s string) string`.
+@param   {string} s
+@returns {string}
+ */
+function Normalize(s) {
+	s = String(s ?? "")
+	if (/^[A-Za-z]:[\\/]/.test(s)) {
+		return s.replaceAll("\\", "/")
+	}
+	if (s.startsWith("\\\\")) {
+		let rest = s.substring(2)
+		let i = rest.search(/[\\/]/)
+		if (i > 0) {
+			let share = rest.substring(i + 1)
+			if (share !== "" && share[0] !== "\\" && share[0] !== "/") {
+				return s.replaceAll("\\", "/")
+			}
+		}
+	}
+	return s
 }
 
 /**

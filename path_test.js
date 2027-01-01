@@ -10,6 +10,7 @@ import {
 	Populated,
 	Populate,
 	PathCut,
+	Normalize,
 	NewPathParts,
 	PathPartsJSON,
 	JSONNames,
@@ -214,7 +215,7 @@ test("Go golden vectors", async (t) => {
 			}
 			const got = Populated(want.full)
 			assert.deepEqual(got, want)
-			assert.equal(got.dir + got.postDir, got.full)
+			assert.equal(got.dir + got.postDir, Normalize(got.full))
 		})
 	}
 })
@@ -232,6 +233,27 @@ test("Populate resets stale fields", () => {
 	p.full = "b"
 	Populate(p)
 	assert.deepEqual(p, Object.assign(NewPathParts("b"), { postDir: "b", file: "b", fileBase: "b" }))
+})
+
+// Go: TestNormalize
+test("Normalize", () => {
+	const cases = [
+		["C:\\a\\b.txt", "C:/a/b.txt"],
+		["c:/a\\b.txt", "c:/a/b.txt"],
+		["\\\\server\\share\\file.txt", "//server/share/file.txt"],
+		["C:\\", "C:/"],
+		["", ""],
+		["a\\b.txt", "a\\b.txt"],
+		["\\dir\\file.txt", "\\dir\\file.txt"],
+		["C:a\\b.txt", "C:a\\b.txt"],
+		["\\\\server", "\\\\server"],
+		["/unix/a\\b.txt", "/unix/a\\b.txt"],
+		["https://example.com/a\\b?x=C:\\y", "https://example.com/a\\b?x=C:\\y"],
+		["file:///C:\\a\\b.txt", "file:///C:\\a\\b.txt"],
+	]
+	for (const [in_, want] of cases) {
+		assert.equal(Normalize(in_), want, JSON.stringify(in_))
+	}
 })
 
 test("NewPathParts and JSONNames", () => {

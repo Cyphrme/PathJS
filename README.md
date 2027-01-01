@@ -8,6 +8,8 @@ PathJS is the JavaScript port of the Go package
 free ES module (`path.js`) that works directly in the browser via `<script
 type="module">` (no bundler) and in Node.
 
+URI parsing is a port of Go's `net/url.Parse` rather than the browser's WHATWG `URL`, so results match Go.
+
 
 # Usage
 
@@ -46,7 +48,8 @@ See [demo.html](demo.html) for a live demo.
 | ---------------------- | ---------------------------------- | ----------- |
 | `Populated(fullPath)`  | `Populated(fullPath) *PathParts`   | Returns a new populated `PathParts`. |
 | `Populate(p)`          | `(*PathParts).Populate()`          | Populates `p` in place from `p.full`; returns `p`. |
-| `PathCut(path)`        | `PathCut(path) (dir, base string)` | Returns `[dir, file]`. |
+| `PathCut(path)`        | `PathCut(path) (dir, file string)` | Returns `[dir, file]`. |
+| `Normalize(s)`         | `Normalize(s) string`              | Converts Windows drive and UNC paths to forward slashes. |
 | `NewPathParts(full)`   | `&PathParts{Full: full}`           | Unpopulated `PathParts`, every field `""`. |
 | `PathPartsJSON(p)`     | `json.Marshal(p)`                  | Plain object with Go's JSON names, `omitempty`. |
 | `JSONNames`            | struct `json` tags                 | Map of JS field name to Go JSON name. |
@@ -139,7 +142,7 @@ path parts are computed without the query or fragment.
 
 
 `dir` is everything up to and including the last `/` in the path, and `postDir`
-is everything after it, so `dir + postDir` equals the full input.  This follows
+is everything after it, so `dir + postDir` equals `Normalize(full)`.  This follows
 Go's `path.Split`.  For URIs, only the URI path is split; the scheme and authority
 stay together in `dir`, and the quag does not affect the split.  If a URI path
 has no `/`, `dir` is the scheme and colon, plus any authority.
@@ -221,6 +224,18 @@ If the starting slash is not included in input, it is not included in
 output.  This also applies to relative references.  
 
 
+## Normalization
+`Normalize` converts Windows drive paths (`C:\...` or `C:/...`) and UNC paths
+(`\\server\share\...`) to forward slashes.  URIs and Unix paths are unchanged,
+including relative paths such as `a\b.txt`, because a backslash is a legal Unix
+filename character.
+
+`Populate` normalizes its input first.  `full` keeps the original input, and all
+other parts use the normalized form.  For example, `C:\a\b.txt` gives `dir`
+`C:/a/` and `postDir` `b.txt`.  `C:\a\` gives `dir` `C:/a/` and an empty
+`postDir`.  `PathCut` itself only splits on `/`; pass it `Normalize(s)` to split a
+Windows path.
+
 # Query Parameters, Fragment Anchors, and Fragment Query Parameters
 PathJS supports normal URL **query** parameters.  It also supports **fragment
 query** parameters.  Unlike query parameters, fragments are not sent to the
@@ -278,18 +293,6 @@ The quag includes `?` and `#`.
                                      \_________________________/
                                                   | 
                                                  quag
-
-
-# Differences from Go
-PathJS follows Go's `path.go` code, with these differences:
-- URI parsing is a port of the relevant parts of Go's `net/url.Parse`
-  (validation, percent decoding of path and fragment, lowercased scheme,
-  userinfo dropped from authority) instead of the browser's WHATWG `URL`, so
-  results match Go.  Where Go's `url.Parse` errors, URI parts are empty and only
-  file parts are populated.
-- Only `/` is a path separator (Go also uses `os.PathSeparator`, i.e. `\` on
-  Windows).
-- `Populate` resets all fields other than `full` (Go keeps prior values).
 
 
 # Testing
