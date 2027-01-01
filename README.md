@@ -58,6 +58,7 @@ applicable.
 | ---------------------- | --------------- | ---------------- |
 | `full`                 | `Full`          | `full`           |
 | `dir`                  | `Dir`           | `dir`            |
+| `postDir`              | `PostDir`       | `post_dir`       |
 | `file`                 | `File`          | `file`           |
 | `fileBase`             | `FileBase`      | `file_base`      |
 | `ext`                  | `Ext`           | `ext`            |
@@ -98,6 +99,9 @@ scheme     authority    URI path       query      fragment
 \_______________________________/\________________________/
                  |                           |             
               URI base                      quag            
+\________________________/\_______________________________/
+            |                             |
+           Dir                        Post Dir
 ```
 
 Naming for URI Paths
@@ -117,6 +121,8 @@ Naming for URI Paths
 | Fragment             | `fragment`      | nose?name=bob               |
 | Anchor               | `anchor`        | nose                        |
 | FragmentQuery        | `fragmentQuery` | name=bob                    |
+| Dir                  | `dir`           | https://cyphr.me:8081/bob/                                  |
+| Post Dir             | `postDir`       | joe.txt?name=ferret#nose?name=bob                           |
 
 URI parts are populated only when the full path has a scheme.
 
@@ -124,12 +130,36 @@ Additionally, the file path information will be populated.  For a URI, file
 path parts are computed without the query or fragment.
 | Name                 | JS        | Example                              |
 | -------------------- | --------- | ------------------------------------ |
-| Directory (dir)      | `dir`     | https://cyphr.me:8081/bob/           |
+| Dir                  | `dir`     | https://cyphr.me:8081/bob/           |
+| Post Dir             | `postDir` | joe.txt?name=ferret#nose?name=bob    |
 | File (filename)      | `file`    | joe.txt                              |
 | FileBase             | `fileBase`| joe                                  |
 | Extension (ext)      | `ext`     | .txt                                 |
 | Extension base       | `extBase` | .txt                                 |
 
+
+`dir` is everything up to and including the last `/` in the path, and `postDir`
+is everything after it, so `dir + postDir` equals the full input.  This follows
+Go's `path.Split`.  For URIs, only the URI path is split; the scheme and authority
+stay together in `dir`, and the quag does not affect the split.  If a URI path
+has no `/`, `dir` is the scheme and colon, plus any authority.
+
+`file`, `fileBase`, `ext`, and `extBase` come from the last path segment.  When
+the path ends in `/`, these fields are empty.
+
+| Input | Dir | Post Dir | File |
+| --- | --- | --- | --- |
+| `/` | `/` | *(empty)* | *(empty)* |
+| `/aaaaa/eeeee/` | `/aaaaa/eeeee/` | *(empty)* | *(empty)* |
+| `dir//` | `dir//` | *(empty)* | *(empty)* |
+| `a` | *(empty)* | `a` | `a` |
+| `https://example.com` | `https://example.com` | *(empty)* | *(empty)* |
+| `https://example.com/` | `https://example.com/` | *(empty)* | *(empty)* |
+| `https://example.com?a=1` | `https://example.com` | `?a=1` | *(empty)* |
+| `https://example.com/?a=1` | `https://example.com/` | `?a=1` | *(empty)* |
+| `mailto:joe@example.com` | `mailto:` | `joe@example.com` | `joe@example.com` |
+
+`PathCut` uses the same split, but does not remove a query or fragment.
 
 # origin, postOrigin, and uriBase
 
@@ -171,11 +201,21 @@ File path parts
 | Name                 | JS         | Example                              |
 | -------------------- | ---------- | ------------------------------------ |
 | Full path            | `full`     | /aaaaa/eeeee/app.min.js              |
-| Directory (dir)      | `dir`      | /aaaaa/eeeee/                        |
+| Dir                  | `dir`      | /aaaaa/eeeee/                        |
+| Post Dir             | `postDir`  | app.min.js                           |
 | File (filename)      | `file`     | app.min.js                           |
 | FileBase             | `fileBase` | app                                  |
 | Extension (ext)      | `ext`      | .min.js                              |
 | Ext Base (ext_base)  | `extBase`  | .js                                  |
+
+Without a file name, the trailing slash stays in `dir`:
+
+| Name                 | JS         | Example                              |
+| -------------------- | ---------- | ------------------------------------ |
+| Full path            | `full`     | /aaaaa/eeeee/                        |
+| Dir                  | `dir`      | /aaaaa/eeeee/                        |
+| Post Dir             | `postDir`  | *(empty)*                            |
+| File (filename)      | `file`     | *(empty)*                            |
 
 If the starting slash is not included in input, it is not included in
 output.  This also applies to relative references.  
