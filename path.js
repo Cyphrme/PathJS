@@ -6,6 +6,7 @@ export {
 	Populated,
 	Populate,
 	PathCut,
+	Normalize,
 	NewPathParts,
 	PathPartsJSON,
 	JSONNames,
@@ -17,7 +18,8 @@ not applicable.  See README for naming.
 
 File path parts (always populated when applicable):
 full:     The full path, relative or absolute. E.g. `e/app~fv=4mIbJJPq.min.js`.
-dir:      Just the directory, relative or absolute, without the file. E.g. `e/`.
+dir:      Everything up to and including the last "/" of the path. E.g. `e/`.
+postDir:  Everything after dir: file name plus the raw quag; may be empty.
 file:     Just the file, no directory. E.g. `app~fv=4mIbJJPq.min.js`.
 fileBase: No dir, extension, or version. E.g. `app`.
 ext:      Extension.  Includes "sub" extensions. E.g. `.min.js`.
@@ -42,6 +44,7 @@ quag:          e.g. `?name=ferret#nose?name=bob`
 @typedef  {object} PathParts
 @property {string} full
 @property {string} dir
+@property {string} postDir
 @property {string} file
 @property {string} fileBase
 @property {string} ext
@@ -69,6 +72,7 @@ the Go struct tags (snake_case).  Order matches Go's struct field order.
 const JSONNames = Object.freeze({
 	full: "full",
 	dir: "dir",
+	postDir: "post_dir",
 	file: "file",
 	fileBase: "file_base",
 	ext: "ext",
@@ -118,8 +122,8 @@ function Populated(fullPath) {
 
 /**
 Populate populates PathParts from `p.full`, in place, and returns `p`.  Go:
-`(*PathParts).Populate()`.  Unlike Go, all fields other than `full` are reset
-first, so a reused object never holds stale values.
+`(*PathParts).Populate()`.  All fields other than `full` are reset first, so a
+reused object never holds stale values.
 @param   {PathParts} p
 @returns {PathParts}
  */
@@ -130,8 +134,9 @@ function Populate(p) {
 	}
 	p.full = full
 
-	let u = parseURL(p.full)
-	let filePath = p.full
+	let normalized = Normalize(full)
+	let u = parseURL(normalized)
+	let filePath = normalized
 	// For a URI, file parts come from the raw path only, without the query
 	// or fragment.  Plain file paths (no scheme) are used as given.
 	if (u !== null && u.scheme !== "") {
@@ -140,7 +145,10 @@ function Populate(p) {
 			filePath = filePath.substring(0, i)
 		}
 	}
-	;[p.dir, p.file] = PathCut(filePath)
+	;[p.dir, p.file] = cutPath(filePath, u !== null && u.scheme !== "")
+	// Keep the exact remainder so that dir + postDir reconstructs the normalized
+	// input, including empty query or fragment delimiters.
+	p.postDir = normalized.substring(p.dir.length)
 
 	// Cut on the first "." but keep the "." in ext.
 	let [fileBase, ext, found] = cut(p.file, ".")
@@ -189,37 +197,69 @@ function Populate(p) {
 }
 
 /**
-PathCut, from the full path, returns the directory path and the file name.
-E.g. for `..subdir/test_5~fv=wwjNHrIw.js` returns `["..subdir/",
-"test_5~fv=wwjNHrIw.js"]`.
+Normalize converts a Windows drive path (`C:\...` or `C:/...`) or UNC path
+(`\\server\share\...`) to forward slashes.  URIs and Unix paths, including
+relative names containing a backslash, are returned unchanged.
+Go: `Normalize(s string) string`.
+@param   {string} s
+@returns {string}
+ */
+function Normalize(s) {
+	s = String(s ?? "")
+	if (/^[A-Za-z]:[\\/]/.test(s)) {
+		return s.replaceAll("\\", "/")
+	}
+	if (s.startsWith("\\\\")) {
+		let rest = s.substring(2)
+		let i = rest.search(/[\\/]/)
+		if (i > 0) {
+			let share = rest.substring(i + 1)
+			if (share !== "" && share[0] !== "\\" && share[0] !== "/") {
+				return s.replaceAll("\\", "/")
+			}
+		}
+	}
+	return s
+}
 
-If there is an ending separator, e.g. "/" in "https://localhost:8081/", it is
-removed.  Go: `PathCut(path string) (dir, base string)`.
+/**
+PathCut splits `path` after its last "/", returning the directory and file name.
+For plain paths, it is the same as Go's `path.Split`: trailing slashes are kept
+in the directory.
+
+For a URI that parses successfully, PathCut cuts only within the URI path, never
+inside the scheme or authority.  If the URI path contains no "/", dir is
+everything before that path (the scheme and colon, plus any authority).
+Unlike Populate, PathCut does not strip a query or fragment.
+Go: `PathCut(path string) (dir, file string)`.
 @param   {string}   path
 @returns {[string, string]} [dir, file]
  */
 function PathCut(path) {
 	path = String(path ?? "")
-	if (path === "") {
-		return ["", ""]
-	}
+	let u = parseURL(path)
+	return cutPath(path, u !== null && u.scheme !== "")
+}
 
-	// Remove ending separator if present.
-	if (path.endsWith("/")) {
-		path = path.substring(0, path.length - 1)
+/**
+@param   {string}  path
+@param   {boolean} uri
+@returns {[string, string]}
+ */
+function cutPath(path, uri) {
+	let start = 0
+	if (uri) {
+		// Skip the scheme and its colon.
+		start = path.indexOf(":") + 1
+		if (path.startsWith("//", start)) {
+			start += 2
+			let i = path.substring(start).search(/[/?#]/)
+			start = i >= 0 ? start + i : path.length
+		}
 	}
-
-	let [scheme, rest, found] = cut(path, "://")
-	if (found) {
-		let [d, b] = PathCut(rest)
-		return [scheme + "://" + d, b]
-	}
-
 	let li = path.lastIndexOf("/")
-	if (li >= 0) {
-		return [path.substring(0, li + 1), path.substring(li + 1)]
-	}
-	return ["", path]
+	let end = li >= start ? li + 1 : start
+	return [path.substring(0, end), path.substring(end)]
 }
 
 /**

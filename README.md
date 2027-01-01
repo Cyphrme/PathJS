@@ -8,6 +8,8 @@ PathJS is the JavaScript port of the Go package
 free ES module (`path.js`) that works directly in the browser via `<script
 type="module">` (no bundler) and in Node.
 
+URI parsing is a port of Go's `net/url.Parse` rather than the browser's WHATWG `URL`, so results match Go.
+
 
 # Usage
 
@@ -46,7 +48,8 @@ See [demo.html](demo.html) for a live demo.
 | ---------------------- | ---------------------------------- | ----------- |
 | `Populated(fullPath)`  | `Populated(fullPath) *PathParts`   | Returns a new populated `PathParts`. |
 | `Populate(p)`          | `(*PathParts).Populate()`          | Populates `p` in place from `p.full`; returns `p`. |
-| `PathCut(path)`        | `PathCut(path) (dir, base string)` | Returns `[dir, file]`. |
+| `PathCut(path)`        | `PathCut(path) (dir, file string)` | Returns `[dir, file]`. |
+| `Normalize(s)`         | `Normalize(s) string`              | Converts Windows drive and UNC paths to forward slashes. |
 | `NewPathParts(full)`   | `&PathParts{Full: full}`           | Unpopulated `PathParts`, every field `""`. |
 | `PathPartsJSON(p)`     | `json.Marshal(p)`                  | Plain object with Go's JSON names, `omitempty`. |
 | `JSONNames`            | struct `json` tags                 | Map of JS field name to Go JSON name. |
@@ -58,6 +61,7 @@ applicable.
 | ---------------------- | --------------- | ---------------- |
 | `full`                 | `Full`          | `full`           |
 | `dir`                  | `Dir`           | `dir`            |
+| `postDir`              | `PostDir`       | `post_dir`       |
 | `file`                 | `File`          | `file`           |
 | `fileBase`             | `FileBase`      | `file_base`      |
 | `ext`                  | `Ext`           | `ext`            |
@@ -98,6 +102,9 @@ scheme     authority    URI path       query      fragment
 \_______________________________/\________________________/
                  |                           |             
               URI base                      quag            
+\________________________/\_______________________________/
+            |                             |
+           Dir                        Post Dir
 ```
 
 Naming for URI Paths
@@ -117,6 +124,8 @@ Naming for URI Paths
 | Fragment             | `fragment`      | nose?name=bob               |
 | Anchor               | `anchor`        | nose                        |
 | FragmentQuery        | `fragmentQuery` | name=bob                    |
+| Dir                  | `dir`           | https://cyphr.me:8081/bob/                                  |
+| Post Dir             | `postDir`       | joe.txt?name=ferret#nose?name=bob                           |
 
 URI parts are populated only when the full path has a scheme.
 
@@ -124,12 +133,36 @@ Additionally, the file path information will be populated.  For a URI, file
 path parts are computed without the query or fragment.
 | Name                 | JS        | Example                              |
 | -------------------- | --------- | ------------------------------------ |
-| Directory (dir)      | `dir`     | https://cyphr.me:8081/bob/           |
+| Dir                  | `dir`     | https://cyphr.me:8081/bob/           |
+| Post Dir             | `postDir` | joe.txt?name=ferret#nose?name=bob    |
 | File (filename)      | `file`    | joe.txt                              |
 | FileBase             | `fileBase`| joe                                  |
 | Extension (ext)      | `ext`     | .txt                                 |
 | Extension base       | `extBase` | .txt                                 |
 
+
+`dir` is everything up to and including the last `/` in the path, and `postDir`
+is everything after it, so `dir + postDir` equals `Normalize(full)`.  This follows
+Go's `path.Split`.  For URIs, only the URI path is split; the scheme and authority
+stay together in `dir`, and the quag does not affect the split.  If a URI path
+has no `/`, `dir` is the scheme and colon, plus any authority.
+
+`file`, `fileBase`, `ext`, and `extBase` come from the last path segment.  When
+the path ends in `/`, these fields are empty.
+
+| Input | Dir | Post Dir | File |
+| --- | --- | --- | --- |
+| `/` | `/` | *(empty)* | *(empty)* |
+| `/aaaaa/eeeee/` | `/aaaaa/eeeee/` | *(empty)* | *(empty)* |
+| `dir//` | `dir//` | *(empty)* | *(empty)* |
+| `a` | *(empty)* | `a` | `a` |
+| `https://example.com` | `https://example.com` | *(empty)* | *(empty)* |
+| `https://example.com/` | `https://example.com/` | *(empty)* | *(empty)* |
+| `https://example.com?a=1` | `https://example.com` | `?a=1` | *(empty)* |
+| `https://example.com/?a=1` | `https://example.com/` | `?a=1` | *(empty)* |
+| `mailto:joe@example.com` | `mailto:` | `joe@example.com` | `joe@example.com` |
+
+`PathCut` uses the same split, but does not remove a query or fragment.
 
 # origin, postOrigin, and uriBase
 
@@ -171,15 +204,37 @@ File path parts
 | Name                 | JS         | Example                              |
 | -------------------- | ---------- | ------------------------------------ |
 | Full path            | `full`     | /aaaaa/eeeee/app.min.js              |
-| Directory (dir)      | `dir`      | /aaaaa/eeeee/                        |
+| Dir                  | `dir`      | /aaaaa/eeeee/                        |
+| Post Dir             | `postDir`  | app.min.js                           |
 | File (filename)      | `file`     | app.min.js                           |
 | FileBase             | `fileBase` | app                                  |
 | Extension (ext)      | `ext`      | .min.js                              |
 | Ext Base (ext_base)  | `extBase`  | .js                                  |
 
+Without a file name, the trailing slash stays in `dir`:
+
+| Name                 | JS         | Example                              |
+| -------------------- | ---------- | ------------------------------------ |
+| Full path            | `full`     | /aaaaa/eeeee/                        |
+| Dir                  | `dir`      | /aaaaa/eeeee/                        |
+| Post Dir             | `postDir`  | *(empty)*                            |
+| File (filename)      | `file`     | *(empty)*                            |
+
 If the starting slash is not included in input, it is not included in
 output.  This also applies to relative references.  
 
+
+## Normalization
+`Normalize` converts Windows drive paths (`C:\...` or `C:/...`) and UNC paths
+(`\\server\share\...`) to forward slashes.  URIs and Unix paths are unchanged,
+including relative paths such as `a\b.txt`, because a backslash is a legal Unix
+filename character.
+
+`Populate` normalizes its input first.  `full` keeps the original input, and all
+other parts use the normalized form.  For example, `C:\a\b.txt` gives `dir`
+`C:/a/` and `postDir` `b.txt`.  `C:\a\` gives `dir` `C:/a/` and an empty
+`postDir`.  `PathCut` itself only splits on `/`; pass it `Normalize(s)` to split a
+Windows path.
 
 # Query Parameters, Fragment Anchors, and Fragment Query Parameters
 PathJS supports normal URL **query** parameters.  It also supports **fragment
@@ -238,18 +293,6 @@ The quag includes `?` and `#`.
                                      \_________________________/
                                                   | 
                                                  quag
-
-
-# Differences from Go
-PathJS follows Go's `path.go` code, with these differences:
-- URI parsing is a port of the relevant parts of Go's `net/url.Parse`
-  (validation, percent decoding of path and fragment, lowercased scheme,
-  userinfo dropped from authority) instead of the browser's WHATWG `URL`, so
-  results match Go.  Where Go's `url.Parse` errors, URI parts are empty and only
-  file parts are populated.
-- Only `/` is a path separator (Go also uses `os.PathSeparator`, i.e. `\` on
-  Windows).
-- `Populate` resets all fields other than `full` (Go keeps prior values).
 
 
 # Testing
